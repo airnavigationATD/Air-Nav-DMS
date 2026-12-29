@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIR NAV DMS</title>
+<meta name="description" content="Air Nav Document Management System">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AIR NAV DMS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; background:#f0f6ff; font-family:'Noto Sans Lao',sans-serif; }
+  body { position:fixed; inset:0; display:flex; flex-direction:column;
+         padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
+  #safeTop { flex:none; height:env(safe-area-inset-top,0px); background:#1e3a8a; }
+  #app { flex:1 1 0; min-height:0; width:100%; border:0; display:block; }
+  #installBar { display:none; flex:none; align-items:center; gap:10px; padding:10px 12px; background:#fff; border-top:1px solid #c7ddf9; font-size:13px; color:#0f172a; }
+  #installBar img { width:36px; height:36px; border-radius:8px; }
+  #installText { flex:1; min-width:0; line-height:1.5; }
+  #installBar button { min-height:42px; border-radius:10px; border:0; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:0 14px; }
+  #installBtn { background:#1e3a8a; color:#fff; }
+  #closeBar { background:transparent; color:#64748b; min-width:42px; }
+  #setup { display:none; margin:auto; max-width:420px; padding:24px; text-align:center; color:#0f172a; line-height:1.8; }
+</style>
+</head>
+<body>
+<div id="safeTop"></div>
+<iframe id="app" title="AIR NAV DMS" allow="clipboard-read; clipboard-write; fullscreen; autoplay; camera"></iframe>
+<div id="setup">
+  <h2>ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ</h2>
+  <p>ເປີດໄຟລ໌ <b>index.html</b> ຂອງ PWA ແລ້ວໃສ່ URL Web App (ລົງທ້າຍດ້ວຍ <b>/exec</b>) ໃນຕົວແປ <b>GAS_URL</b></p>
+</div>
+<div id="installBar">
+  <img src="icons/icon-192.png" alt="">
+  <div id="installText"></div>
+  <button type="button" id="installBtn">ຕິດຕັ້ງ</button>
+  <button type="button" id="closeBar" aria-label="ປິດ">✕</button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  ⚙️ ຕັ້ງຄ່າ: ວາງ URL Web App ຂອງ Apps Script (ລົງທ້າຍ /exec) ລະຫວ່າງເຄື່ອງໝາຍ ' '
+// ══════════════════════════════════════════════════════════════
+const GAS_URL = '';
+// ══════════════════════════════════════════════════════════════
+
+const frame = document.getElementById('app');
+if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(GAS_URL.trim())) {
+  frame.src = GAS_URL.trim();
+} else {
+  frame.style.display = 'none';
+  document.getElementById('setup').style.display = 'block';
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW:', e));
+}
+
+// ── ແຖບແນະນຳການຕິດຕັ້ງ (ບໍ່ສະແດງເມື່ອເປີດຈາກໄອຄອນແລ້ວ) ──
+const bar = document.getElementById('installBar');
+const text = document.getElementById('installText');
+const btn = document.getElementById('installBtn');
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let deferredPrompt = null;
+
+function dismissed() { try { return localStorage.getItem('airnavInstallDismissed') === '1'; } catch (e) { return false; } }
+function hideBar() { bar.style.display = 'none'; }
+document.getElementById('closeBar').onclick = () => {
+  hideBar();
+  try { localStorage.setItem('airnavInstallDismissed', '1'); } catch (e) { /* ignore */ }
+};
+
+window.addEventListener('beforeinstallprompt', e => {       // Android / Chrome / Edge
+  e.preventDefault();
+  deferredPrompt = e;
+  if (standalone || dismissed()) return;
+  text.textContent = 'ຕິດຕັ້ງ AIR NAV DMS ລົງໜ້າຈໍຫຼັກ';
+  bar.style.display = 'flex';
+});
+btn.onclick = async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  hideBar();
+};
+window.addEventListener('appinstalled', hideBar);
+
+if (isIOS && !standalone && !dismissed()) {                 // iPhone / iPad ບໍ່ມີປຸ່ມຕິດຕັ້ງອັດຕະໂນມັດ
+  text.innerHTML = 'ຕິດຕັ້ງ: ກົດປຸ່ມ <b>Share</b> (ແບ່ງປັນ) ແລ້ວເລືອກ <b>Add to Home Screen</b>';
+  btn.style.display = 'none';
+  bar.style.display = 'flex';
+}
+</script>
+</body>
+</html>
